@@ -2553,7 +2553,12 @@ body.is-recipient-mode .app-shell {
 
   .topbar {
     padding: 0 var(--sp-3);
-    gap: var(--sp-2);
+    gap: 8px;
+  }
+
+  .view-pill {
+    padding: 0 11px;
+    font-size: 12.5px;
   }
 
   .brand-text {
@@ -2599,6 +2604,197 @@ body.is-recipient-mode .app-shell {
     padding: 0 4px;
     white-space: nowrap;
   }
+}
+
+/* ---------- Personal Video (45s) & Visual Trimmer Controls ---------- */
+
+.media-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-control);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--sp-3);
+}
+
+.media-mode-btn {
+  height: 32px;
+  border-radius: calc(var(--radius-md) - 3px);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color var(--transition-snappy), color var(--transition-snappy), box-shadow var(--transition-snappy);
+}
+
+.media-mode-btn.is-active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.media-video-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.video-source-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+.camera-recorder-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--accent-primary-border);
+  background: var(--bg-elevated);
+}
+
+.camera-stage {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #111;
+  aspect-ratio: 4 / 3;
+}
+
+.camera-preview-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+
+.camera-countdown {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 16, 20, 0.45);
+  color: #fff;
+  font-family: var(--font-serif);
+  font-size: 64px;
+  font-weight: 700;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+
+.camera-timer-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(180, 32, 48, 0.9);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.camera-actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.camera-actions .btn:first-child {
+  flex: 1;
+}
+
+.video-trim-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+.trim-video-wrap {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #111;
+  max-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trim-preview-video {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  display: block;
+}
+
+.trim-summary-badge {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(16, 18, 24, 0.82);
+  color: #fffdf8;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trim-timeline-bar {
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.trim-timeline-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: var(--accent-primary);
+  border-radius: var(--radius-pill);
+  transition: left 80ms linear, width 80ms linear;
+}
+
+.trim-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.trim-actions-row .btn:first-child {
+  flex: 1;
+}
+
+.toggle-row--compact {
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.melody-select-field {
+  margin-bottom: var(--sp-2);
+}
+
+.select-input {
+  cursor: pointer;
+  appearance: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

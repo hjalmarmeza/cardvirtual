@@ -95,10 +95,13 @@ async function createSilentAudioTrack({
   includeMusic,
   includeFoley,
   voiceArrayBuffer,
+  personalVideoEl = null,
+  videoStartOffsetSec = 3.2,
+  muteMusicDuringVideo = false,
 }) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx && !audioContext) return null;
-  if (!includeMusic && !includeFoley && !voiceArrayBuffer) {
+  if (!includeMusic && !includeFoley && !voiceArrayBuffer && !personalVideoEl) {
     if (audioContext) {
       try {
         audioContext.close();
@@ -137,9 +140,23 @@ async function createSilentAudioTrack({
   keepAliveGain.connect(dest);
   keepAliveOsc.start(ctx.currentTime);
 
+  // Route personal video spoken audio straight into the export mix (zero speaker echo)
+  let videoAudioSrc = null;
+  if (personalVideoEl) {
+    try {
+      videoAudioSrc = ctx.createMediaElementSource(personalVideoEl);
+      const videoGain = ctx.createGain();
+      videoGain.gain.setValueAtTime(1.0, ctx.currentTime);
+      videoAudioSrc.connect(videoGain);
+      videoGain.connect(master);
+    } catch {
+      videoAudioSrc = null;
+    }
+  }
+
   // Decode optional personal voice note / uploaded audio clip BEFORE computing start time
   let decodedVoice = null;
-  if (voiceArrayBuffer) {
+  if (voiceArrayBuffer && !personalVideoEl) {
     try {
       decodedVoice = await ctx.decodeAudioData(voiceArrayBuffer.slice(0));
     } catch {
@@ -153,23 +170,41 @@ async function createSilentAudioTrack({
     master.gain.setValueAtTime(1.0, start + Math.max(durationSec - 0.85, 0.5));
     master.gain.linearRampToValueAtTime(0.001, start + durationSec);
 
-    // Background instrument melody (clear volume, ducked gently if voice note is present)
+    // Background instrument melody (ducks smoothly when person starts speaking in video)
     if (includeMusic) {
       const musicBus = ctx.createGain();
-      musicBus.gain.setValueAtTime(decodedVoice ? 0.28 : 0.85, start);
+      if (personalVideoEl) {
+        musicBus.gain.setValueAtTime(0.82, start);
+        musicBus.gain.setValueAtTime(0.82, start + Math.max(0.2, videoStartOffsetSec - 0.15));
+        musicBus.gain.linearRampToValueAtTime(
+          muteMusicDuringVideo ? 0.0001 : 0.12,
+          start + videoStartOffsetSec + 0.45
+        );
+      } else {
+        musicBus.gain.setValueAtTime(decodedVoice ? 0.28 : 0.85, start);
+      }
       musicBus.connect(master);
 
-      const phrase = getShortVideoMelody(melodyId, durationSec - 0.35);
-      for (const [offset, melody, harmony, dur] of phrase) {
-        if (melody) scheduleInstrumentNote(ctx, musicBus, instrumentId, start + offset, melody, dur, 1.0);
-        if (harmony) scheduleInstrumentNote(ctx, musicBus, instrumentId, start + offset, harmony * 0.5, dur * 1.15, 0.58);
+      const singlePhrase = getShortVideoMelody(melodyId, 16);
+      const phraseLen =
+        singlePhrase.length > 0
+          ? singlePhrase[singlePhrase.length - 1][0] + singlePhrase[singlePhrase.length - 1][3] + 0.85
+          : 7.5;
+      const musicLimit = personalVideoEl && muteMusicDuringVideo ? videoStartOffsetSec + 0.6 : durationSec - 0.35;
+      for (let loopOffset = 0; loopOffset < musicLimit; loopOffset += Math.max(phraseLen, 3.5)) {
+        for (const [offset, melody, harmony, dur] of singlePhrase) {
+          const tNote = loopOffset + offset;
+          if (tNote > musicLimit) break;
+          if (melody) scheduleInstrumentNote(ctx, musicBus, instrumentId, start + tNote, melody, dur, 1.0);
+          if (harmony) scheduleInstrumentNote(ctx, musicBus, instrumentId, start + tNote, harmony * 0.5, dur * 1.15, 0.58);
+        }
       }
     }
 
     // Synthesized tactile Foley SFX (seal pop, paper glide, reveal chime)
     if (includeFoley) {
       const foleyBus = ctx.createGain();
-      foleyBus.gain.setValueAtTime(decodedVoice ? 0.55 : 0.95, start);
+      foleyBus.gain.setValueAtTime(decodedVoice || personalVideoEl ? 0.55 : 0.95, start);
       foleyBus.connect(master);
       scheduleFoleySfx(ctx, foleyBus, start, scale);
     }
@@ -190,6 +225,11 @@ async function createSilentAudioTrack({
     track: dest.stream.getAudioTracks()[0],
     startPlayback,
     cleanup: () => {
+      try {
+        if (videoAudioSrc) videoAudioSrc.disconnect();
+      } catch {
+        // Ignore
+      }
       try {
         keepAliveOsc.stop();
       } catch {
@@ -516,6 +556,8 @@ export async function exportEnvelopeVideo({
   previewCanvas,
   state,
   voiceArrayBuffer = null,
+  personalVideo = null,
+  onVideoFrame = null,
   audioContext = null,
   onProgress,
   signal,
@@ -528,9 +570,59 @@ export async function exportEnvelopeVideo({
   const W = dims.width;
   const H = dims.height;
   const pace = getVideoPaceById(state.videoPaceId);
-  const DURATION_SEC = pace.duration;
-  const scale = DURATION_SEC / 7.6;
+  const hasPersonalVideo = Boolean(personalVideo && personalVideo.blob && personalVideo.trimDuration > 0);
+  const VIDEO_INTRO_SEC = 3.2;
+  const trimStart = hasPersonalVideo ? Math.max(0, Number(personalVideo.trimStart) || 0) : 0;
+  const trimDuration = hasPersonalVideo ? Math.max(1, Math.min(45, Number(personalVideo.trimDuration) || 5)) : 0;
+  const DURATION_SEC = hasPersonalVideo ? VIDEO_INTRO_SEC + trimDuration + 0.9 : pace.duration;
+  const scale = hasPersonalVideo ? 1.0 : DURATION_SEC / 7.6;
   const sceneId = state.videoSceneId || 'envelope';
+
+  // Prepare hidden clone <video> pre-seeked to trimStart when exporting a Video-Tarjeta
+  let exportVideoEl = null;
+  let exportVideoUrl = null;
+  if (hasPersonalVideo) {
+    exportVideoUrl = URL.createObjectURL(personalVideo.blob);
+    exportVideoEl = document.createElement('video');
+    exportVideoEl.src = exportVideoUrl;
+    exportVideoEl.playsInline = true;
+    exportVideoEl.setAttribute('playsinline', '');
+    exportVideoEl.preload = 'auto';
+    exportVideoEl.muted = false;
+    exportVideoEl.volume = 1.0;
+
+    await new Promise((res) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        res();
+      };
+      const seekToStart = () => {
+        try {
+          if (trimStart > 0.02 && Number.isFinite(exportVideoEl.duration)) {
+            exportVideoEl.addEventListener('seeked', finish, { once: true });
+            exportVideoEl.currentTime = Math.min(trimStart, Math.max(0, exportVideoEl.duration - 0.1));
+          } else {
+            finish();
+          }
+        } catch {
+          finish();
+        }
+      };
+      if (exportVideoEl.readyState >= 1) {
+        seekToStart();
+      } else {
+        exportVideoEl.addEventListener('loadedmetadata', seekToStart, { once: true });
+        exportVideoEl.addEventListener('error', finish, { once: true });
+      }
+      setTimeout(finish, 2500);
+    });
+
+    if (typeof onVideoFrame === 'function') {
+      onVideoFrame(exportVideoEl);
+    }
+  }
 
   const canvas = previewCanvas || document.createElement('canvas');
   canvas.width = W;
@@ -538,6 +630,7 @@ export async function exportEnvelopeVideo({
   const ctx = canvas.getContext('2d');
 
   const occasion = getOccasionById(state.occasionId);
+  const resolvedMelodyId = state.melodyId && state.melodyId !== 'auto' ? state.melodyId : occasion.melodyId;
   const particleMode = occasion.particleMode || 'snow';
   const pal = resolveEnvelopeStyle(state);
   const pretitleText = (occasion.pretitle || 'Tienes una tarjeta especial').toUpperCase();
@@ -573,11 +666,14 @@ export async function exportEnvelopeVideo({
     audioContext,
     durationSec: DURATION_SEC,
     scale,
-    melodyId: occasion.melodyId,
+    melodyId: resolvedMelodyId,
     instrumentId: state.instrumentId || 'musicbox',
     includeMusic: Boolean(state.music),
     includeFoley: state.foleyEnabled !== false,
     voiceArrayBuffer,
+    personalVideoEl: exportVideoEl,
+    videoStartOffsetSec: VIDEO_INTRO_SEC,
+    muteMusicDuringVideo: Boolean(state.muteMusicDuringVideo),
   });
 
   if (signal && signal.aborted) {
@@ -615,6 +711,22 @@ export async function exportEnvelopeVideo({
 
     const cleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
+      if (exportVideoEl) {
+        try {
+          exportVideoEl.pause();
+          exportVideoEl.removeAttribute('src');
+          exportVideoEl.load();
+        } catch {
+          // ignore
+        }
+      }
+      if (exportVideoUrl) {
+        try {
+          URL.revokeObjectURL(exportVideoUrl);
+        } catch {
+          // ignore
+        }
+      }
       if (audioSetup) audioSetup.cleanup();
       combinedStream.getTracks().forEach((tr) => tr.stop());
     };
@@ -643,13 +755,13 @@ export async function exportEnvelopeVideo({
       const isMp4 = finalMime.includes('mp4');
       const extension = isMp4 ? 'mp4' : 'webm';
       const slug =
-        (state.recipient || state.title || 'lacre-studio')
+        (state.recipient || state.title || 'lumie')
           .toLowerCase()
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '')
-          .slice(0, 30) || 'lacre-studio';
+          .slice(0, 30) || 'lumie';
 
       const blob = new Blob(chunks, { type: finalMime });
       resolve({
@@ -1169,7 +1281,11 @@ export async function exportEnvelopeVideo({
     }
 
     function drawFrame(rawT) {
-      const t = rawT / scale;
+      let t = rawT / scale;
+      if (hasPersonalVideo && rawT > 4.4) {
+        // Hold card gracefully centered while personal video plays
+        t = 4.4 + ((rawT - 4.4) / Math.max(1, DURATION_SEC - 4.4)) * 3.1;
+      }
 
       const bg = ctx.createLinearGradient(0, 0, 0, H);
       bg.addColorStop(0, pal.bgTop);
@@ -1240,30 +1356,59 @@ export async function exportEnvelopeVideo({
     }
     recorder.start(200);
 
+    let personalVideoStarted = false;
+    let personalVideoPaused = false;
+
     function tick(now) {
       if (cancelled) return;
       const elapsedSec = (now - startMs) / 1000;
       const clampedT = Math.min(elapsedSec, DURATION_SEC);
 
+      if (hasPersonalVideo && exportVideoEl) {
+        if (!personalVideoStarted && elapsedSec >= VIDEO_INTRO_SEC) {
+          personalVideoStarted = true;
+          const p = exportVideoEl.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+        if (personalVideoStarted && !personalVideoPaused && elapsedSec >= VIDEO_INTRO_SEC + trimDuration) {
+          personalVideoPaused = true;
+          exportVideoEl.pause();
+        }
+        if (personalVideoStarted && typeof onVideoFrame === 'function' && exportVideoEl.readyState >= 2) {
+          onVideoFrame(exportVideoEl);
+        }
+      }
+
       drawFrame(clampedT);
 
       if (onProgress) {
         const pct = Math.min(100, Math.round((clampedT / DURATION_SEC) * 100));
-        const normT = clampedT / scale;
         let stageText = 'Preparando escena cinematográfica...';
-        if (normT >= 1.4 && normT < 2.6) {
-          stageText =
-            sceneId === 'giftbox'
-              ? 'Abriendo caja de regalo...'
-              : sceneId === 'foldcard'
-                ? 'Desplegando tarjeta 3D...'
-                : sceneId === 'cinema'
-                  ? 'Proyectando intro de cine...'
-                  : 'Desatando lazo y sello de lacre...';
-        } else if (normT >= 2.6 && normT < 4.2) {
-          stageText = 'Revelando tu tarjeta con brillo foil...';
-        } else if (normT >= 4.2) {
-          stageText = 'Mezclando audio y finalizando video HD...';
+        if (hasPersonalVideo) {
+          if (elapsedSec < VIDEO_INTRO_SEC) {
+            stageText = 'Abriendo sobre y revelando tu Video-Tarjeta...';
+          } else if (elapsedSec < VIDEO_INTRO_SEC + trimDuration) {
+            const played = Math.min(Math.ceil(elapsedSec - VIDEO_INTRO_SEC), Math.ceil(trimDuration));
+            stageText = `Grabando tu mensaje en video (${played} s / ${Math.round(trimDuration)} s)...`;
+          } else {
+            stageText = 'Finalizando video MP4 HD...';
+          }
+        } else {
+          const normT = clampedT / scale;
+          if (normT >= 1.4 && normT < 2.6) {
+            stageText =
+              sceneId === 'giftbox'
+                ? 'Abriendo caja de regalo...'
+                : sceneId === 'foldcard'
+                  ? 'Desplegando tarjeta 3D...'
+                  : sceneId === 'cinema'
+                    ? 'Proyectando intro de cine...'
+                    : 'Desatando lazo y sello...';
+          } else if (normT >= 2.6 && normT < 4.2) {
+            stageText = 'Revelando tu tarjeta con brillo foil...';
+          } else if (normT >= 4.2) {
+            stageText = 'Mezclando audio y finalizando video HD...';
+          }
         }
         onProgress(pct, stageText);
       }

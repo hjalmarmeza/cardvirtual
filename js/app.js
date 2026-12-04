@@ -31,7 +31,7 @@ import {
 } from './templates.js';
 import { renderPostcard, preloadArtwork } from './renderer.js';
 import { hitTestSticker } from './stickers.js';
-import { musicBox, createAudioContextUnlocked } from './audio.js';
+import { musicBox, createAudioContextUnlocked, MELODY_OPTIONS } from './audio.js';
 import { SnowOverlay } from './snow.js';
 import { listSavedCards, saveCardSnapshot, deleteSavedCard, duplicateSavedCard } from './storage.js';
 import {
@@ -65,6 +65,20 @@ let voiceRecorder = null;
 let voiceRecordTimer = null;
 let voiceSecondsLeft = 0;
 
+// Personal Video-Tarjeta (up to 45 s) & Visual Trimmer state
+const MAX_PERSONAL_VIDEO_SEC = 45;
+let activeMediaTab = 'photo'; // 'photo' | 'video'
+let personalVideoBlob = null;
+let personalVideoUrl = null;
+let personalVideoDuration = 0;
+let personalVideoTrimStart = 0;
+let personalVideoTrimDuration = 15;
+let personalVideoPreviewTimer = null;
+let cameraStream = null;
+let cameraRecorder = null;
+let cameraRecordInterval = null;
+let cameraCountdownTimer = null;
+
 // DOM References
 const $ = (id) => document.getElementById(id);
 
@@ -77,7 +91,26 @@ const stageSnow = new SnowOverlay(stageSnowCanvas, 36);
 const envelopeSnow = new SnowOverlay(envelopeSnowCanvas, 56);
 
 function getPhotoImages() {
+  if (personalVideoBlob) {
+    const vid = $('trimPreviewVideo');
+    if (vid && vid.readyState >= 2 && vid.videoWidth > 0) {
+      return [vid];
+    }
+  }
   return loadedPhotos.map((p) => p.img).filter(Boolean);
+}
+
+function getActiveMelodyId() {
+  if (state.melodyId && state.melodyId !== 'auto') return state.melodyId;
+  return getOccasionById(state.occasionId).melodyId;
+}
+
+function getActiveMelodyLabel() {
+  if (state.melodyId && state.melodyId !== 'auto') {
+    const found = MELODY_OPTIONS.find((m) => m.id === state.melodyId);
+    if (found) return found.label;
+  }
+  return getOccasionById(state.occasionId).melodyName;
 }
 
 /* ---------- Toast Helper ---------- */
@@ -134,13 +167,31 @@ function updateStageMeta() {
   if (activePill) activePill.textContent = tpl.name;
 }
 
+function setMediaTab(tab) {
+  activeMediaTab = tab === 'video' ? 'video' : 'photo';
+  const photoPane = $('mediaPhotoPane');
+  const videoPane = $('mediaVideoPane');
+  const btnPhoto = $('btnMediaModePhoto');
+  const btnVideo = $('btnMediaModeVideo');
+  if (photoPane) photoPane.hidden = activeMediaTab !== 'photo';
+  if (videoPane) videoPane.hidden = activeMediaTab !== 'video';
+  if (btnPhoto) {
+    btnPhoto.classList.toggle('is-active', activeMediaTab === 'photo');
+    btnPhoto.setAttribute('aria-selected', String(activeMediaTab === 'photo'));
+  }
+  if (btnVideo) {
+    btnVideo.classList.toggle('is-active', activeMediaTab === 'video');
+    btnVideo.setAttribute('aria-selected', String(activeMediaTab === 'video'));
+  }
+}
+
 function syncPhotoBlockContext() {
   const block = $('photoQuickBlock');
   if (!block) return;
   const tpl = getTemplateById(state.templateId);
   const supportsPhoto = Boolean(tpl.photoSlots && tpl.photoSlots > 0);
   block.classList.toggle('is-featured', supportsPhoto);
-  block.hidden = !supportsPhoto && loadedPhotos.length === 0;
+  block.hidden = !supportsPhoto && loadedPhotos.length === 0 && !personalVideoBlob;
   const titleEl = block.querySelector('.dropzone-title');
   if (titleEl) {
     titleEl.textContent =
@@ -148,12 +199,13 @@ function syncPhotoBlockContext() {
         ? `Añade hasta ${tpl.photoSlots} fotos para ${tpl.name}`
         : `Añadir foto para ${tpl.name}`;
   }
+  if (tpl.supportsVideo && !loadedPhotos.length && activeMediaTab !== 'video') {
+    setMediaTab('video');
+  }
 }
 
 function syncShareLinkNotice() {
-  const note = $('shareLinkMediaNote');
-  if (!note) return;
-  note.hidden = !(loadedPhotos.length > 0 || Boolean(voiceArrayBuffer));
+  // Share links removed in v5.0 — all cards render locally to MP4 / PNG
 }
 
 /* ---------- Theme & 2-View Boutique Navigation ---------- */
@@ -172,7 +224,7 @@ function applyTheme(theme) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', isDark ? '#0f1012' : '#f7f3ec');
   try {
-    localStorage.setItem('lacre-studio-theme', isDark ? 'dark' : 'light');
+    localStorage.setItem('lumie-theme', isDark ? 'dark' : 'light');
   } catch {
     // Ignore storage errors
   }
@@ -181,7 +233,7 @@ function applyTheme(theme) {
 function initTheme() {
   let saved = 'light';
   try {
-    saved = localStorage.getItem('lacre-studio-theme') || 'light';
+    saved = localStorage.getItem('lumie-theme') || localStorage.getItem('lacre-studio-theme') || 'light';
   } catch {
     saved = 'light';
   }
@@ -341,21 +393,25 @@ function renderBoutiqueGrid() {
 
   const q = normalizeSearchText(catalogSearchQuery).trim();
   let list = TEMPLATES.slice();
-  if (catalogCategoryFilter !== 'all') {
+  if (catalogCategoryFilter === 'video') {
+    list = list.filter((t) => Boolean(t.supportsVideo));
+  } else if (catalogCategoryFilter !== 'all') {
     list = list.filter((t) => t.category === catalogCategoryFilter);
   }
   if (catalogOccasionFilter !== 'all') {
-    if (catalogCategoryFilter === 'estudio') {
-      // User explicitly asked for all editable Studio & Collage designs
+    if (catalogCategoryFilter === 'estudio' || catalogCategoryFilter === 'video') {
+      // Show all Video-Tarjeta or Studio designs regardless of occasion
     } else if (catalogCategoryFilter === 'foto') {
-      // Photo designs tailored to this occasion + versatile multi-photo collages
+      // Photo & Video designs tailored to this occasion + versatile multi-photo collages
       const artPhoto = list.filter((t) => t.artSrc && t.occasions && t.occasions.includes(catalogOccasionFilter));
       const collages = list.filter((t) => !t.artSrc && t.photoSlots >= 2);
       list = [...artPhoto, ...collages];
     } else {
       // Dedicated illustrated artworks for this occasion ONLY (zero repetitive filler!)
-      const exactArt = list.filter((t) => t.artSrc && t.occasions && t.occasions.includes(catalogOccasionFilter));
-      list = exactArt.length ? exactArt : list.filter((t) => t.artSrc);
+      const exactArt = list.filter(
+        (t) => t.artSrc && !t.supportsVideo && t.occasions && t.occasions.includes(catalogOccasionFilter)
+      );
+      list = exactArt.length ? exactArt : list.filter((t) => t.artSrc && !t.supportsVideo);
     }
   }
 
@@ -490,12 +546,12 @@ function syncOccasionExperience() {
   const occ = getOccasionById(state.occasionId);
   stageSnow.setMode(occ.particleMode);
   envelopeSnow.setMode(occ.particleMode);
-  musicBox.setMelody(occ.melodyId);
+  musicBox.setMelody(getActiveMelodyId());
   musicBox.setInstrument(state.instrumentId);
 
   $('particleToggleTitle').textContent = occ.particleLabel;
   $('particleToggleSub').textContent = occ.particleSub;
-  $('musicToggleSub').textContent = `Melodía: ${occ.melodyName}`;
+  $('musicToggleSub').textContent = `Melodía: ${getActiveMelodyLabel()}`;
   $('presetsOccasionLabel').textContent = `Dedicatorias · ${occ.label}`;
 }
 
@@ -707,6 +763,19 @@ function renderVideoScenePicker() {
 }
 
 function renderInstrumentPicker() {
+  const select = $('melodySelect');
+  if (select) {
+    select.innerHTML = '';
+    MELODY_OPTIONS.forEach((m) => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent =
+        m.id === 'auto' ? `Automática (${getOccasionById(state.occasionId).melodyName})` : m.label;
+      select.appendChild(opt);
+    });
+    select.value = state.melodyId || 'auto';
+  }
+
   const wrap = $('instrumentPicker');
   wrap.innerHTML = '';
   INSTRUMENTS.forEach((inst) => {
@@ -1250,6 +1319,8 @@ function syncInputsFromState() {
   $('toggleSnow').setAttribute('aria-checked', String(state.snow));
   $('toggleFoley').setAttribute('aria-checked', String(state.foleyEnabled !== false));
   $('toggleMusicOnOpen').setAttribute('aria-checked', String(state.music));
+  $('toggleMuteMusicVideo')?.setAttribute('aria-checked', String(Boolean(state.muteMusicDuringVideo)));
+  if ($('melodySelect')) $('melodySelect').value = state.melodyId || 'auto';
 
   $('rangeZoom').value = String(state.photoZoom);
   $('zoomValue').textContent = `${Math.round(state.photoZoom * 100)}%`;
@@ -1387,14 +1458,316 @@ function openEnvelopeOverlay(visitorMode = false) {
   updateMusicButtonsUI();
 }
 
+function formatVideoTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
+function stopTrimPreviewPlayback() {
+  if (personalVideoPreviewTimer) {
+    clearInterval(personalVideoPreviewTimer);
+    personalVideoPreviewTimer = null;
+  }
+  const vid = $('trimPreviewVideo');
+  if (vid && !vid.paused) vid.pause();
+  const btn = $('btnPreviewTrim');
+  if (btn) btn.textContent = '▶ Probar fragmento';
+}
+
+function syncTrimUI() {
+  if (!personalVideoBlob || !personalVideoDuration) return;
+  const maxDur = Math.min(MAX_PERSONAL_VIDEO_SEC, Math.max(1, personalVideoDuration));
+  personalVideoTrimDuration = Math.max(1, Math.min(maxDur, personalVideoTrimDuration));
+  const maxStart = Math.max(0, personalVideoDuration - personalVideoTrimDuration);
+  personalVideoTrimStart = Math.max(0, Math.min(maxStart, personalVideoTrimStart));
+
+  const startSlider = $('trimStartSlider');
+  const durSlider = $('trimDurationSlider');
+  if (startSlider) {
+    startSlider.max = String(+maxStart.toFixed(1));
+    startSlider.value = String(+personalVideoTrimStart.toFixed(1));
+    startSlider.disabled = maxStart <= 0.1;
+  }
+  if (durSlider) {
+    durSlider.min = String(Math.min(2, +maxDur.toFixed(1)));
+    durSlider.max = String(+maxDur.toFixed(1));
+    durSlider.value = String(+personalVideoTrimDuration.toFixed(1));
+  }
+
+  const endSec = personalVideoTrimStart + personalVideoTrimDuration;
+  const durRounded = Math.round(personalVideoTrimDuration);
+  if ($('trimStartLabel')) $('trimStartLabel').textContent = formatVideoTime(personalVideoTrimStart);
+  if ($('trimDurationLabel')) $('trimDurationLabel').textContent = `${durRounded} s`;
+  if ($('trimSummaryBadge')) {
+    $('trimSummaryBadge').textContent = `${formatVideoTime(personalVideoTrimStart)} → ${formatVideoTime(endSec)} · ${durRounded} s`;
+  }
+  const fill = $('trimRangeHighlight');
+  if (fill && personalVideoDuration > 0) {
+    const leftPct = (personalVideoTrimStart / personalVideoDuration) * 100;
+    const widthPct = Math.min(100 - leftPct, (personalVideoTrimDuration / personalVideoDuration) * 100);
+    fill.style.left = `${leftPct.toFixed(2)}%`;
+    fill.style.width = `${Math.max(4, widthPct).toFixed(2)}%`;
+  }
+  const longNotice = $('trimLongNotice');
+  if (longNotice) {
+    longNotice.hidden = personalVideoDuration <= MAX_PERSONAL_VIDEO_SEC + 0.5;
+    if (!longNotice.hidden) {
+      longNotice.textContent = `Tu video dura ${formatVideoTime(personalVideoDuration)} — ajusta «Desde» y «Duración» para elegir exactamente los 45 s que saldrán en tu tarjeta.`;
+    }
+  }
+  const hint = $('photoCountHint');
+  if (hint) hint.textContent = `Video · ${durRounded} s`;
+}
+
+function clearPersonalVideo() {
+  stopTrimPreviewPlayback();
+  stopCameraRecording(false);
+  personalVideoBlob = null;
+  personalVideoDuration = 0;
+  personalVideoTrimStart = 0;
+  personalVideoTrimDuration = 15;
+  if (personalVideoUrl) {
+    URL.revokeObjectURL(personalVideoUrl);
+    personalVideoUrl = null;
+  }
+  const vid = $('trimPreviewVideo');
+  if (vid) {
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.load();
+  }
+  if ($('videoTrimEditor')) $('videoTrimEditor').hidden = true;
+  if ($('videoSourcePicker')) $('videoSourcePicker').hidden = false;
+  if ($('videoSourceHint')) $('videoSourceHint').hidden = false;
+  renderPhotoSlots();
+  scheduleRender();
+}
+
+function loadPersonalVideoBlob(blob, label = 'Video cargado') {
+  stopTrimPreviewPlayback();
+  if (personalVideoUrl) {
+    URL.revokeObjectURL(personalVideoUrl);
+    personalVideoUrl = null;
+  }
+  personalVideoBlob = blob;
+  personalVideoUrl = URL.createObjectURL(blob);
+
+  const vid = $('trimPreviewVideo');
+  if (!vid) return;
+  vid.src = personalVideoUrl;
+  vid.load();
+
+  const onMetaReady = () => {
+    let dur = vid.duration;
+    if (!Number.isFinite(dur) || dur <= 0) dur = 15;
+    personalVideoDuration = dur;
+    personalVideoTrimStart = 0;
+    personalVideoTrimDuration = Math.min(MAX_PERSONAL_VIDEO_SEC, Math.max(1, dur));
+    if ($('videoTrimEditor')) $('videoTrimEditor').hidden = false;
+    if ($('videoSourcePicker')) $('videoSourcePicker').hidden = true;
+    if ($('videoSourceHint')) $('videoSourceHint').hidden = true;
+    setMediaTab('video');
+    syncTrimUI();
+    try {
+      vid.currentTime = Math.min(0.08, Math.max(0, dur - 0.05));
+    } catch {
+      // Ignore seek error
+    }
+    showToast(`${label} (${formatVideoTime(dur)})`, 'success');
+  };
+
+  vid.addEventListener('loadedmetadata', onMetaReady, { once: true });
+  vid.addEventListener(
+    'seeked',
+    () => {
+      scheduleRender();
+    },
+    { once: true }
+  );
+  vid.addEventListener(
+    'loadeddata',
+    () => {
+      scheduleRender();
+    },
+    { once: true }
+  );
+}
+
+function togglePreviewTrimmedVideo() {
+  const vid = $('trimPreviewVideo');
+  const btn = $('btnPreviewTrim');
+  if (!vid || !personalVideoBlob) return;
+
+  if (!vid.paused) {
+    stopTrimPreviewPlayback();
+    return;
+  }
+
+  if (musicBox.isPlaying) {
+    musicBox.stop();
+    updateMusicButtonsUI();
+  }
+
+  const endSec = personalVideoTrimStart + personalVideoTrimDuration;
+  vid.currentTime = personalVideoTrimStart;
+  const p = vid.play();
+  if (p && typeof p.catch === 'function') p.catch(() => {});
+  if (btn) btn.textContent = '■ Detener fragmento';
+
+  personalVideoPreviewTimer = setInterval(() => {
+    scheduleRender();
+    if (vid.paused || vid.ended || vid.currentTime >= endSec) {
+      stopTrimPreviewPlayback();
+      try {
+        vid.currentTime = personalVideoTrimStart;
+      } catch {
+        // Ignore
+      }
+    }
+  }, 80);
+}
+
+function stopCameraRecording(saveRecorded = true) {
+  if (cameraCountdownTimer) {
+    clearInterval(cameraCountdownTimer);
+    cameraCountdownTimer = null;
+  }
+  if (cameraRecordInterval) {
+    clearInterval(cameraRecordInterval);
+    cameraRecordInterval = null;
+  }
+  if (cameraRecorder && cameraRecorder.state !== 'inactive') {
+    cameraRecorder._shouldSave = saveRecorded;
+    try {
+      cameraRecorder.stop();
+    } catch {
+      // Ignore
+    }
+  } else {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((t) => t.stop());
+      cameraStream = null;
+    }
+    if ($('cameraRecorderBox')) $('cameraRecorderBox').hidden = true;
+    if (!personalVideoBlob) {
+      if ($('videoSourcePicker')) $('videoSourcePicker').hidden = false;
+      if ($('videoSourceHint')) $('videoSourceHint').hidden = false;
+    }
+  }
+}
+
+async function startCameraRecording() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showToast('Tu navegador no permite grabar cámara aquí; usa "Subir video" desde tu dispositivo.');
+    return;
+  }
+  if (musicBox.isPlaying) {
+    musicBox.stop();
+    updateMusicButtonsUI();
+  }
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } },
+      audio: true,
+    });
+  } catch {
+    showToast('Permiso de cámara o micrófono denegado — puedes subir un video ya grabado');
+    return;
+  }
+
+  const box = $('cameraRecorderBox');
+  const camVid = $('cameraPreviewVideo');
+  const countdownEl = $('cameraCountdown');
+  const timerEl = $('cameraTimerBadge');
+
+  if ($('videoSourcePicker')) $('videoSourcePicker').hidden = true;
+  if ($('videoSourceHint')) $('videoSourceHint').hidden = true;
+  if ($('videoTrimEditor')) $('videoTrimEditor').hidden = true;
+  if (box) box.hidden = false;
+  if (camVid) {
+    camVid.srcObject = cameraStream;
+    camVid.play().catch(() => {});
+  }
+
+  // Smooth 3-2-1 countdown before recording
+  let count = 3;
+  if (countdownEl) {
+    countdownEl.hidden = false;
+    countdownEl.textContent = String(count);
+  }
+  if (timerEl) timerEl.textContent = 'Prepárate…';
+
+  cameraCountdownTimer = setInterval(() => {
+    count -= 1;
+    if (count > 0) {
+      if (countdownEl) countdownEl.textContent = String(count);
+      return;
+    }
+    clearInterval(cameraCountdownTimer);
+    cameraCountdownTimer = null;
+    if (countdownEl) countdownEl.hidden = true;
+
+    const mimeCandidates = [
+      'video/mp4;codecs=avc1,mp4a.40.2',
+      'video/mp4',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+    ];
+    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+    const chunks = [];
+    const rec = mimeType ? new MediaRecorder(cameraStream, { mimeType }) : new MediaRecorder(cameraStream);
+    rec._shouldSave = true;
+    cameraRecorder = rec;
+
+    rec.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    rec.onstop = () => {
+      if (cameraRecordInterval) {
+        clearInterval(cameraRecordInterval);
+        cameraRecordInterval = null;
+      }
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+        cameraStream = null;
+      }
+      if (camVid) camVid.srcObject = null;
+      if (box) box.hidden = true;
+      cameraRecorder = null;
+
+      if (rec._shouldSave && chunks.length) {
+        const blob = new Blob(chunks, { type: rec.mimeType || mimeType || 'video/webm' });
+        loadPersonalVideoBlob(blob, 'Video grabado');
+      } else if (!personalVideoBlob) {
+        if ($('videoSourcePicker')) $('videoSourcePicker').hidden = false;
+        if ($('videoSourceHint')) $('videoSourceHint').hidden = false;
+      }
+    };
+
+    let elapsed = 0;
+    if (timerEl) timerEl.textContent = `● 0:00 / 0:${MAX_PERSONAL_VIDEO_SEC}`;
+    rec.start(250);
+
+    cameraRecordInterval = setInterval(() => {
+      elapsed += 1;
+      if (timerEl) timerEl.textContent = `● ${formatVideoTime(elapsed)} / 0:${MAX_PERSONAL_VIDEO_SEC}`;
+      if (elapsed >= MAX_PERSONAL_VIDEO_SEC) {
+        stopCameraRecording(true);
+      }
+    }, 1000);
+  }, 1000);
+}
+
 function triggerEnvelopeReveal() {
   const box = $('envelopeBox');
   if (box.classList.contains('is-opening')) return;
   box.classList.add('is-opening');
 
   if (state.music) {
-    const occ = getOccasionById(state.occasionId);
-    musicBox.start(occ.melodyId, state.instrumentId);
+    musicBox.start(getActiveMelodyId(), state.instrumentId);
     updateMusicButtonsUI();
   }
 
@@ -1462,8 +1835,10 @@ async function startVideoExport() {
   }
 
   // Create & unlock AudioContext synchronously inside user click gesture (critical for Safari/iOS)
-  const needsAudio = Boolean(state.music) || state.foleyEnabled !== false || Boolean(voiceArrayBuffer);
+  const needsAudio =
+    Boolean(state.music) || state.foleyEnabled !== false || Boolean(voiceArrayBuffer) || Boolean(personalVideoBlob);
   const exportAudioCtx = needsAudio ? createAudioContextUnlocked() : null;
+  stopTrimPreviewPlayback();
 
   // Ensure illustrated artwork is fully decoded before rendering frame 0 of the video
   const activeTpl = getTemplateById(state.templateId);
@@ -1517,6 +1892,19 @@ async function startVideoExport() {
       previewCanvas: renderCanvas,
       state,
       voiceArrayBuffer,
+      personalVideo: personalVideoBlob
+        ? {
+            blob: personalVideoBlob,
+            trimStart: personalVideoTrimStart,
+            trimDuration: personalVideoTrimDuration,
+            muteMusicDuringVideo: Boolean(state.muteMusicDuringVideo),
+          }
+        : null,
+      onVideoFrame: personalVideoBlob
+        ? (vidEl) => {
+            renderPostcard(previewCanvas, state, [vidEl], { selectedStickerId: null, isExport: true });
+          }
+        : null,
       audioContext: exportAudioCtx,
       signal: videoAbortController.signal,
       onProgress: (pct, stageText) => {
@@ -1572,6 +1960,11 @@ function updateMusicButtonsUI() {
   $('envelopeMusicLabel').textContent = playing ? 'Silenciar' : 'Activar música';
   $('btnMusicToggle')?.classList.toggle('is-playing', playing);
   $('btnEnvelopeMusic')?.classList.toggle('is-playing', playing);
+  const studioBtn = $('btnStudioMusicTest');
+  if (studioBtn) {
+    studioBtn.textContent = playing ? '■ Detener melodía' : '♫ Escuchar melodía';
+    studioBtn.classList.toggle('is-playing', playing);
+  }
 }
 
 musicBox.onChange = () => updateMusicButtonsUI();
@@ -1579,17 +1972,6 @@ musicBox.onChange = () => updateMusicButtonsUI();
 /* ---------- Event Listeners ---------- */
 
 function wireEvents() {
-  // Unlock Web Audio + iOS playback category on the very first user gesture
-  const unlockOnce = () => {
-    musicBox.unlock();
-    window.removeEventListener('pointerdown', unlockOnce, true);
-    window.removeEventListener('touchstart', unlockOnce, true);
-    window.removeEventListener('keydown', unlockOnce, true);
-  };
-  window.addEventListener('pointerdown', unlockOnce, { capture: true, passive: true });
-  window.addEventListener('touchstart', unlockOnce, { capture: true, passive: true });
-  window.addEventListener('keydown', unlockOnce, { capture: true, passive: true });
-
   // Topbar Boutique Navigation & Theme Toggle
   $('btnGoCatalog').addEventListener('click', () => switchView('catalog'));
   $('btnViewCatalog').addEventListener('click', () => switchView('catalog'));
@@ -1760,16 +2142,73 @@ function wireEvents() {
     showToast('Audio personal quitado');
   });
 
+  // Melody Selector
+  $('melodySelect')?.addEventListener('change', (e) => {
+    state.melodyId = e.target.value || 'auto';
+    syncOccasionExperience();
+    showToast(`Melodía: ${getActiveMelodyLabel()}`);
+  });
+
   // Music Controls
   const toggleMusicHandler = () => {
-    const occ = getOccasionById(state.occasionId);
-    const playing = musicBox.toggle(occ.melodyId, state.instrumentId);
+    const playing = musicBox.toggle(getActiveMelodyId(), state.instrumentId);
     updateMusicButtonsUI();
     const instName = INSTRUMENTS.find((i) => i.id === state.instrumentId)?.label || 'Caja de Música';
-    showToast(playing ? `Reproduciendo ${occ.melodyName} (${instName})` : 'Música silenciada');
+    showToast(playing ? `Reproduciendo ${getActiveMelodyLabel()} (${instName})` : 'Música silenciada');
   };
   $('btnMusicToggle').addEventListener('click', toggleMusicHandler);
   $('btnEnvelopeMusic').addEventListener('click', toggleMusicHandler);
+  $('btnStudioMusicTest')?.addEventListener('click', toggleMusicHandler);
+
+  // Photo vs Video (45s) Mode Tabs & Trimmer Controls
+  $('btnMediaModePhoto')?.addEventListener('click', () => setMediaTab('photo'));
+  $('btnMediaModeVideo')?.addEventListener('click', () => setMediaTab('video'));
+  $('btnStartCameraRec')?.addEventListener('click', startCameraRecording);
+  $('btnStopCameraRec')?.addEventListener('click', () => stopCameraRecording(true));
+  $('btnCancelCameraRec')?.addEventListener('click', () => stopCameraRecording(false));
+  $('btnUploadPersonalVideo')?.addEventListener('click', () => $('personalVideoInput')?.click());
+  $('personalVideoInput')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      showToast('Selecciona un archivo de video (MP4, MOV o WebM)');
+      return;
+    }
+    loadPersonalVideoBlob(file, `Video: ${file.name}`);
+    e.target.value = '';
+  });
+
+  $('trimPreviewVideo')?.addEventListener('seeked', () => scheduleRender());
+
+  $('trimStartSlider')?.addEventListener('input', (e) => {
+    stopTrimPreviewPlayback();
+    personalVideoTrimStart = parseFloat(e.target.value) || 0;
+    syncTrimUI();
+    const vid = $('trimPreviewVideo');
+    if (vid && Number.isFinite(personalVideoTrimStart)) {
+      try {
+        vid.currentTime = personalVideoTrimStart;
+      } catch {
+        // Ignore
+      }
+    }
+  });
+
+  $('trimDurationSlider')?.addEventListener('input', (e) => {
+    stopTrimPreviewPlayback();
+    personalVideoTrimDuration = parseFloat(e.target.value) || 15;
+    syncTrimUI();
+  });
+
+  $('btnPreviewTrim')?.addEventListener('click', togglePreviewTrimmedVideo);
+  $('btnRemovePersonalVideo')?.addEventListener('click', () => {
+    clearPersonalVideo();
+    showToast('Video quitado de la tarjeta');
+  });
+  $('toggleMuteMusicVideo')?.addEventListener('click', () => {
+    state.muteMusicDuringVideo = !state.muteMusicDuringVideo;
+    $('toggleMuteMusicVideo').setAttribute('aria-checked', String(state.muteMusicDuringVideo));
+  });
 
   // Multi-Photo Upload & Drag-and-Drop
   const dropzone = $('photoDropzone');
@@ -1856,19 +2295,8 @@ function wireEvents() {
     if (e.target === $('videoModal')) closeVideoModal();
   });
 
-  // Interactive Envelope Share Link (Bird Postal style, $0 client-side)
-  const handleCopyShareLink = async () => {
-    const shareUrl = buildShareUrl(state);
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      showToast('Enlace con sobre interactivo copiado — pégalo en WhatsApp', 'success');
-    } catch {
-      window.prompt('Copia este enlace con sobre interactivo:', shareUrl);
-    }
-  };
-  $('btnCopyShareLink').addEventListener('click', handleCopyShareLink);
-  $('btnCopyShareLinkQuick').addEventListener('click', handleCopyShareLink);
-  $('btnTestEnvelopeStep3').addEventListener('click', () => openEnvelopeOverlay(false));
+  $('btnTestEnvelopeStep3')?.addEventListener('click', () => openEnvelopeOverlay(false));
+  $('btnTestEnvelopeQuick')?.addEventListener('click', () => openEnvelopeOverlay(false));
 
   $('btnDownloadVideoAgain').addEventListener('click', () => {
     if (!lastVideoResult) return;
@@ -1884,7 +2312,7 @@ function wireEvents() {
       });
       await navigator.share({
         files: [file],
-        title: state.title || 'Lacre Studio',
+        title: state.title || 'Lumié',
         text: buildWhatsAppText(state),
       });
       showToast('Video compartido', 'success');

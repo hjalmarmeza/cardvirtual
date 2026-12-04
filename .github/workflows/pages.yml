@@ -1,4 +1,4 @@
-name: Deploy Lacre Studio to GitHub Pages
+name: Deploy Lumié to GitHub Pages
 
 on:
   push:

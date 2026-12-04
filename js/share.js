@@ -143,13 +143,13 @@ export function buildWhatsAppText(state, includeLink = false) {
 }
 
 function slugifyFileName(text) {
-  return (text || 'tarjeta-lacre')
+  return (text || 'tarjeta-lumie')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 36) || 'tarjeta-lacre';
+    .slice(0, 36) || 'tarjeta-lumie';
 }
 
 export function canvasToBlob(canvas) {
@@ -183,7 +183,7 @@ export async function sharePostcardNativeOrDownload(canvas, state) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({
-        title: state.title || 'Lacre Studio',
+        title: state.title || 'Lumié',
         text,
         files: [file],
       });

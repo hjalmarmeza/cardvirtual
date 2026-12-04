@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Lacre Studio — Tarjetas Ilustradas y Videos con Sobre</title>
+  <title>Lumié — Tarjetas Ilustradas y Videos con Sobre</title>
   <meta name="description" content="Boutique de tarjetas ilustradas en acuarela y gouache. Personaliza tu dedicatoria, añade fotos o nota de voz, y envíala como video MP4 para WhatsApp o enlace con sobre interactivo. 100% gratis y sin registro." />
   <meta name="theme-color" content="#f7f3ec" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,18 +12,18 @@
   <!-- Open Graph & WhatsApp / Social Rich Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_ES" />
-  <meta property="og:site_name" content="Sobre Lacrado" />
+  <meta property="og:site_name" content="Lumié" />
   <meta property="og:url" content="https://hjalmarmeza.github.io/cardvirtual/" />
   <meta property="og:title" content="Alguien pensó en ti hoy ✉️" />
-  <meta property="og:description" content="Un sobre sellado con lacre y música guarda unas palabras escritas especialmente para ti. Toca para abrirlo." />
-  <meta property="og:image" content="https://hjalmarmeza.github.io/cardvirtual/assets/og-preview.jpg?v=2" />
+  <meta property="og:description" content="Un sobre sellado con música guarda unas palabras escritas especialmente para ti. Toca para abrirlo." />
+  <meta property="og:image" content="https://hjalmarmeza.github.io/cardvirtual/assets/og-preview.jpg?v=3" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Alguien pensó en ti hoy — Sobre sellado con lacre listo para abrir" />
+  <meta property="og:image:alt" content="Alguien pensó en ti hoy — Sobre sellado listo para abrir en Lumié" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Alguien pensó en ti hoy ✉️" />
-  <meta name="twitter:description" content="Un sobre sellado con lacre y música guarda unas palabras escritas especialmente para ti. Toca para abrirlo." />
-  <meta name="twitter:image" content="https://hjalmarmeza.github.io/cardvirtual/assets/og-preview.jpg?v=2" />
+  <meta name="twitter:description" content="Un sobre sellado con música guarda unas palabras escritas especialmente para ti. Toca para abrirlo." />
+  <meta name="twitter:image" content="https://hjalmarmeza.github.io/cardvirtual/assets/og-preview.jpg?v=3" />
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
@@ -52,10 +52,10 @@
           </svg>
         </div>
         <div class="brand-text">
-          <span class="brand-title">Lacre Studio</span>
+          <span class="brand-title">Lumié</span>
           <span class="brand-badge" id="versionBadge">
             <span class="status-dot" aria-hidden="true"></span>
-            <span id="versionLabel">v4.4</span>
+            <span id="versionLabel">v4.5</span>
           </span>
         </div>
       </button>
@@ -113,10 +113,10 @@
     <main id="catalogView" class="catalog-view" aria-label="Catálogo de tarjetas ilustradas">
       <section class="catalog-hero">
         <div class="catalog-hero-inner">
-          <span class="hero-eyebrow">Papelería Digital · Video MP4 para WhatsApp · Gratis y sin registro</span>
+          <span class="hero-eyebrow">Papelería Digital · Video MP4 y Video-Tarjetas (45 s) · Gratis y sin registro</span>
           <h1 class="hero-title">Tarjetas ilustradas que se abren como un sobre real</h1>
           <p class="hero-subtitle">
-            Elige una obra en acuarela o gouache, escribe tu dedicatoria y envíala como video animado con música y voz o por enlace interactivo.
+            Elige una obra en acuarela, escribe tu dedicatoria —o graba un video hablando de hasta 45 s— y descárgala como video MP4 con música listo para enviar por WhatsApp.
           </p>
         </div>
       </section>
@@ -142,7 +142,7 @@
                 />
                 <button id="btnClearSearch" class="catalog-search-clear" type="button" aria-label="Limpiar búsqueda" hidden>×</button>
               </div>
-              <span id="catalogCountLabel" class="catalog-count">107 diseños</span>
+              <span id="catalogCountLabel" class="catalog-count">110 diseños</span>
               <button id="btnOpenInspiration" class="btn btn-ghost btn-sm" type="button">
                 ✦ Combos listos
               </button>
@@ -195,73 +195,160 @@
         <div class="sidebar-scroll">
           <!-- STEP 1: MESSAGE, PHOTO & TYPOGRAPHY -->
           <section class="tab-panel is-active" data-panel="text">
-            <!-- Contextual Photo Studio (highlighted automatically for Photo/Collage cards) -->
+            <!-- Contextual Photo & Personal Video (up to 45 s) Studio -->
             <div id="photoQuickBlock" class="section-block photo-highlight-block">
               <div class="section-header">
-                <span class="section-label">Tu fotografía</span>
+                <span id="mediaSectionLabel" class="section-label">Tu foto o video (hasta 45 s)</span>
                 <span id="photoCountHint" class="section-hint">0/3</span>
               </div>
 
-              <input id="photoInput" type="file" accept="image/*" multiple hidden />
-
-              <div id="photoDropzone" class="dropzone" tabindex="0" role="button" aria-label="Subir o arrastrar fotos">
-                <div class="dropzone-icon">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="17 8 12 3 7 8" />
-                    <line x1="12" y1="3" x2="12" y2="15" />
-                  </svg>
-                </div>
-                <span class="dropzone-title">Añadir foto desde tu dispositivo</span>
-                <span class="dropzone-sub">JPG, PNG o WebP · 100% privado</span>
+              <div class="media-mode-tabs" role="tablist" aria-label="Elegir entre foto o video">
+                <button id="btnMediaModePhoto" class="media-mode-btn is-active" type="button" role="tab" aria-selected="true">
+                  📷 Foto
+                </button>
+                <button id="btnMediaModeVideo" class="media-mode-btn" type="button" role="tab" aria-selected="false">
+                  🎬 Video (hasta 45 s)
+                </button>
               </div>
 
-              <div id="photoSlotsList" class="photo-slots-list" hidden></div>
+              <div id="mediaPhotoPane">
+                <input id="photoInput" type="file" accept="image/*" multiple hidden />
 
-              <div id="photoAdjustControls" class="photo-adjust-wrap" hidden>
-                <div class="slider-group">
-                  <div class="slider-row">
-                    <div class="slider-head">
-                      <span>Zoom</span>
-                      <span id="zoomValue">100%</span>
+                <div id="photoDropzone" class="dropzone" tabindex="0" role="button" aria-label="Subir o arrastrar fotos">
+                  <div class="dropzone-icon">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                  </div>
+                  <span class="dropzone-title">Añadir foto desde tu dispositivo</span>
+                  <span class="dropzone-sub">JPG, PNG o WebP · 100% privado en tu dispositivo</span>
+                </div>
+
+                <div id="photoSlotsList" class="photo-slots-list" hidden></div>
+
+                <div id="photoAdjustControls" class="photo-adjust-wrap" hidden>
+                  <div class="slider-group">
+                    <div class="slider-row">
+                      <div class="slider-head">
+                        <span>Zoom</span>
+                        <span id="zoomValue">100%</span>
+                      </div>
+                      <input id="rangeZoom" type="range" min="1" max="1.9" step="0.02" value="1" />
                     </div>
-                    <input id="rangeZoom" type="range" min="1" max="1.9" step="0.02" value="1" />
+
+                    <div class="slider-row">
+                      <div class="slider-head">
+                        <span>Posición vertical</span>
+                        <span id="offsetYValue">Centro</span>
+                      </div>
+                      <input id="rangeOffsetY" type="range" min="-100" max="100" step="2" value="0" />
+                    </div>
+
+                    <div class="slider-row">
+                      <div class="slider-head">
+                        <span>Brillo</span>
+                        <span id="brightnessValue">100%</span>
+                      </div>
+                      <input id="rangeBrightness" type="range" min="80" max="125" step="1" value="100" />
+                    </div>
+
+                    <div class="slider-row">
+                      <div class="slider-head">
+                        <span>Contraste</span>
+                        <span id="contrastValue">100%</span>
+                      </div>
+                      <input id="rangeContrast" type="range" min="85" max="130" step="1" value="100" />
+                    </div>
                   </div>
 
-                  <div class="slider-row">
-                    <div class="slider-head">
-                      <span>Posición vertical</span>
-                      <span id="offsetYValue">Centro</span>
-                    </div>
-                    <input id="rangeOffsetY" type="range" min="-100" max="100" step="2" value="0" />
+                  <div class="section-header">
+                    <span class="section-label">Marco</span>
                   </div>
+                  <div id="photoFrameChips" class="chip-grid"></div>
 
-                  <div class="slider-row">
-                    <div class="slider-head">
-                      <span>Brillo</span>
-                      <span id="brightnessValue">100%</span>
-                    </div>
-                    <input id="rangeBrightness" type="range" min="80" max="125" step="1" value="100" />
+                  <div class="section-header">
+                    <span class="section-label">Filtro</span>
                   </div>
+                  <div id="filterChips" class="chip-grid"></div>
+                </div>
+              </div>
 
-                  <div class="slider-row">
-                    <div class="slider-head">
-                      <span>Contraste</span>
-                      <span id="contrastValue">100%</span>
-                    </div>
-                    <input id="rangeContrast" type="range" min="85" max="130" step="1" value="100" />
+              <div id="mediaVideoPane" class="media-video-pane" hidden>
+                <input id="personalVideoInput" type="file" accept="video/*" hidden />
+
+                <div id="videoSourcePicker" class="video-source-picker">
+                  <button id="btnStartCameraRec" class="btn btn-primary btn-sm" type="button">
+                    ● Grabar con cámara
+                  </button>
+                  <button id="btnUploadPersonalVideo" class="btn btn-outline btn-sm" type="button">
+                    ↑ Subir video
+                  </button>
+                </div>
+                <p id="videoSourceHint" class="section-hint">
+                  Graba o sube un video hablando (máx. 45 s). Si dura más, podrás elegir exactamente los 45 s que aparecerán en tu tarjeta. 100% local, sin subir a servidores.
+                </p>
+
+                <!-- Live Camera Recorder -->
+                <div id="cameraRecorderBox" class="camera-recorder-box" hidden>
+                  <div class="camera-stage">
+                    <video id="cameraPreviewVideo" class="camera-preview-video" autoplay muted playsinline></video>
+                    <div id="cameraCountdown" class="camera-countdown" hidden>3</div>
+                    <span id="cameraTimerBadge" class="camera-timer-badge">0:00 / 0:45</span>
+                  </div>
+                  <div class="camera-actions">
+                    <button id="btnStopCameraRec" class="btn btn-primary btn-sm" type="button">■ Terminar grabación</button>
+                    <button id="btnCancelCameraRec" class="btn btn-ghost btn-sm" type="button">Cancelar</button>
                   </div>
                 </div>
 
-                <div class="section-header">
-                  <span class="section-label">Marco de foto</span>
-                </div>
-                <div id="photoFrameChips" class="chip-grid"></div>
+                <!-- Interactive 45s Visual Trimmer -->
+                <div id="videoTrimEditor" class="video-trim-editor" hidden>
+                  <div class="trim-video-wrap">
+                    <video id="trimPreviewVideo" class="trim-preview-video" playsinline></video>
+                    <span id="trimSummaryBadge" class="trim-summary-badge">0:00 → 0:15 · 15 s</span>
+                  </div>
 
-                <div class="section-header">
-                  <span class="section-label">Filtro fotográfico</span>
+                  <div id="trimLongNotice" class="info-banner" hidden>
+                    Tu video dura más de 45 s: mueve los controles para elegir el fragmento exacto (hasta 45 s) que saldrá en tu tarjeta.
+                  </div>
+
+                  <div class="trim-timeline-bar" id="trimRangeTrack" aria-hidden="true">
+                    <div class="trim-timeline-fill" id="trimRangeHighlight"></div>
+                  </div>
+
+                  <div class="slider-group">
+                    <div class="slider-row">
+                      <div class="slider-head">
+                        <span>Desde (inicio)</span>
+                        <span id="trimStartLabel">0:00</span>
+                      </div>
+                      <input id="trimStartSlider" type="range" min="0" max="0" step="0.5" value="0" />
+                    </div>
+
+                    <div class="slider-row">
+                      <div class="slider-head">
+                        <span>Duración en la tarjeta (máx. 45 s)</span>
+                        <span id="trimDurationLabel">15 s</span>
+                      </div>
+                      <input id="trimDurationSlider" type="range" min="2" max="45" step="0.5" value="15" />
+                    </div>
+                  </div>
+
+                  <div class="trim-actions-row">
+                    <button id="btnPreviewTrim" class="btn btn-outline btn-sm" type="button">▶ Probar fragmento</button>
+                    <button id="btnRemovePersonalVideo" class="btn btn-ghost btn-sm" type="button">Quitar video</button>
+                  </div>
+
+                  <div class="toggle-row toggle-row--compact">
+                    <div class="toggle-copy">
+                      <span class="toggle-title">Silenciar música mientras hablas</span>
+                      <span class="toggle-sub">Desactivado = música suave (12%) de fondo</span>
+                    </div>
+                    <button id="toggleMuteMusicVideo" class="switch" type="button" role="switch" aria-checked="false" aria-label="Silenciar música durante tu video"></button>
+                  </div>
                 </div>
-                <div id="filterChips" class="chip-grid"></div>
               </div>
             </div>
 
@@ -390,7 +477,7 @@
 
             <div class="section-block">
               <div class="section-header">
-                <span class="section-label">Color del sello de lacre</span>
+                <span class="section-label">Color del sello</span>
               </div>
               <div id="sealColorPicker" class="swatch-row"></div>
             </div>
@@ -398,6 +485,11 @@
             <div class="section-block">
               <div class="section-header">
                 <span class="section-label">Música e instrumento</span>
+                <button id="btnStudioMusicTest" class="btn btn-ghost btn-sm" type="button">♫ Escuchar melodía</button>
+              </div>
+              <div class="field melody-select-field">
+                <label for="melodySelect"><span>Melodía</span></label>
+                <select id="melodySelect" class="input select-input" aria-label="Elegir melodía de la tarjeta"></select>
               </div>
               <div id="instrumentPicker" class="chip-grid"></div>
 
@@ -445,7 +537,7 @@
 
               <div class="toggle-row">
                 <div class="toggle-info">
-                  <span class="toggle-title">Sonido Foley (papel y lacre)</span>
+                  <span class="toggle-title">Sonido Foley (papel y sello)</span>
                   <span class="toggle-sub">Efecto táctil de apertura en el video</span>
                 </div>
                 <button id="toggleFoley" class="switch" type="button" role="switch" aria-checked="true" aria-label="Activar efectos Foley"></button>
@@ -482,13 +574,13 @@
             </details>
           </section>
 
-          <!-- STEP 3: SEND & SHARE HUB (WhatsApp MP4 + Interactive Link + PNG) -->
+          <!-- STEP 3: SEND & RENDER HUB (Direct WhatsApp MP4 + HD PNG — 100% Local, Zero Links) -->
           <section class="tab-panel" data-panel="share">
             <div class="share-card share-card--featured">
               <span class="share-badge">Recomendado para WhatsApp</span>
               <h2 class="share-card-title">Video Animado MP4</h2>
               <p class="share-card-desc">
-                Genera un video con la apertura de tu sobre, tu tarjeta ilustrada en movimiento, música y tu nota de voz — listo para enviar directo en cualquier chat sin enlaces externos.
+                Renderiza un video MP4 en tu dispositivo con la apertura del sobre, tu tarjeta ilustrada, tu video hablando o nota de voz y música — listo para enviar directo en WhatsApp sin enlaces externos.
               </p>
               <button id="btnExportVideoStep3" class="btn btn-primary btn-lg" type="button">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -496,35 +588,17 @@
                 </svg>
                 Crear Video MP4 para WhatsApp
               </button>
-            </div>
-
-            <div class="share-card">
-              <span class="share-badge share-badge--soft">Interactivo · Gratis</span>
-              <h2 class="share-card-title">Enlace con Sobre Interactivo</h2>
-              <p class="share-card-desc">
-                Copia un enlace directo para que tu destinatario abra el sobre tocando el sello de lacre desde su navegador, con melodía y partículas animadas.
-              </p>
-              <div id="shareLinkMediaNote" class="info-banner" hidden>
-                Tip: tu foto personal o nota de voz viajan dentro del <strong>Video MP4</strong> (los enlaces ligeros no guardan archivos pesados en servidores).
-              </div>
               <div class="share-btn-row">
-                <button id="btnCopyShareLink" class="btn btn-outline" type="button">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                  </svg>
-                  Copiar enlace
-                </button>
-                <button id="btnTestEnvelopeStep3" class="btn btn-ghost" type="button">
-                  Probar sobre
+                <button id="btnTestEnvelopeStep3" class="btn btn-outline btn-sm" type="button">
+                  Probar apertura del sobre
                 </button>
               </div>
             </div>
 
             <div class="share-card">
-              <h2 class="share-card-title">Imagen HD y Texto</h2>
+              <h2 class="share-card-title">Imagen HD y Dedicatoria</h2>
               <p class="share-card-desc">
-                Descarga tu tarjeta ilustrada en alta resolución (1080 px) o copia la dedicatoria lista para pegar en WhatsApp.
+                Descarga tu tarjeta ilustrada en alta resolución (1080 px) o copia la dedicatoria lista para acompañar tu mensaje en WhatsApp.
               </p>
               <div class="share-btn-row">
                 <button id="btnSharePrimary" class="btn btn-outline" type="button">
@@ -548,8 +622,8 @@
           </button>
 
           <div class="footer-secondary-row">
-            <button id="btnCopyShareLinkQuick" class="btn btn-outline btn-sm" type="button">
-              Enlace con sobre
+            <button id="btnTestEnvelopeQuick" class="btn btn-outline btn-sm" type="button">
+              Probar sobre
             </button>
             <button id="btnSharePrimaryQuick" class="btn btn-outline btn-sm" type="button">
               Imagen PNG HD
@@ -631,7 +705,7 @@
           <div id="envelopeSeal" class="wax-seal">✺</div>
         </div>
 
-        <span class="envelope-tap-hint">Toca el sello de lacre para abrir</span>
+        <span class="envelope-tap-hint">Toca el sello para abrir</span>
       </div>
 
       <div id="envelopeRevealed" class="revealed-wrap">

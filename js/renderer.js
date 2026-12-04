@@ -567,9 +567,9 @@ export function drawEmblem(ctx, emblemId, cx, cy, radius, color, secondaryColor,
 /* ---------- Shared Visual Helpers ---------- */
 
 function drawPhotoCover(ctx, img, x, y, w, h, zoom = 1, offsetY = 0, filterCss = '') {
-  if (!img || !img.naturalWidth) return;
-  const iw = img.naturalWidth;
-  const ih = img.naturalHeight;
+  const iw = img ? (img.videoWidth || img.naturalWidth || img.width || 0) : 0;
+  const ih = img ? (img.videoHeight || img.naturalHeight || img.height || 0) : 0;
+  if (!iw || !ih) return;
   const boxRatio = w / h;
   const imgRatio = iw / ih;
 
@@ -2545,7 +2545,7 @@ function renderTiraFotos(ctx, w, h, state, photosArr, template, p, fonts, occ) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `700 16px ${fonts.body}`;
-  drawTrackedText(ctx, '01 · 02 · 03   LACRE FILM', 0, stripH / 2 - 42, 3);
+  drawTrackedText(ctx, '01 · 02 · 03   LUMIÉ FILM', 0, stripH / 2 - 42, 3);
   ctx.restore();
 
   // Right editorial typography column
@@ -2809,7 +2809,7 @@ function renderIllustratedCard(ctx, w, h, state, photoImg, template, p, fonts, o
         ctx.textBaseline = 'middle';
         ctx.fillStyle = p.textMuted;
         ctx.font = `600 22px ${fonts.body}`;
-        ctx.fillText('Sube tu foto favorita', px + pw / 2, py + ph * 0.62);
+        ctx.fillText('Tu foto o video (hasta 45 s)', px + pw / 2, py + ph * 0.62);
       }
     }
     ctx.restore();

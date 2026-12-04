@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Service Worker — Lacre Studio v2.0.0 (Offline-First Stale-While-Revalidate)
+   Service Worker — Lumié (Offline-First Network-First)
    ========================================================================== */
 
-const CACHE_NAME = 'lacre-studio-v4.4.2';
+const CACHE_NAME = 'lumie-v5.0.0';
 const CORE_ASSETS = [
   './',
   './index.html',

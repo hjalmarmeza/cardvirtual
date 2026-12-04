@@ -1,7 +1,7 @@
 {
-  "name": "Lacre Studio — Tarjetas Ilustradas y Videos con Sobre",
-  "short_name": "Lacre Studio",
-  "description": "Boutique de tarjetas ilustradas en acuarela y videos de sobres lacrados abriéndose para toda ocasión.",
+  "name": "Lumié — Tarjetas Ilustradas y Videos con Sobre",
+  "short_name": "Lumié",
+  "description": "Boutique de tarjetas ilustradas en acuarela y videos de sobres animados con música para toda ocasión.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f7f3ec",
