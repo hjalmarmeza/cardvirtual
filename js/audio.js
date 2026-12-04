@@ -565,7 +565,60 @@ class MusicBox {
       p.volume = 0.88;
       p.setAttribute('playsinline', '');
       p.setAttribute('webkit-playsinline', '');
+      p.addEventListener('ended', () => {
+        if (!this.isPlaying) {
+          this._releaseElement(p);
+          this._clearMediaSession();
+        }
+      });
       this.previewEl = p;
+    }
+  }
+
+  _releaseElement(el) {
+    if (!el) return;
+    try {
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    } catch {
+      // Ignore
+    }
+  }
+
+  _updateMediaSession(playing) {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+      if (playing) {
+        const def = MELODIES[this.melodyId] || MELODIES.birthday;
+        if (typeof MediaMetadata !== 'undefined') {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: def.label,
+            artist: 'Lumié',
+            artwork: [
+              { src: './assets/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+              { src: './assets/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+            ],
+          });
+        }
+        navigator.mediaSession.playbackState = 'playing';
+        navigator.mediaSession.setActionHandler('pause', () => this.stop());
+        navigator.mediaSession.setActionHandler('stop', () => this.stop());
+      } else {
+        this._clearMediaSession();
+      }
+    } catch {
+      // Ignore unsupported mediaSession actions
+    }
+  }
+
+  _clearMediaSession() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = 'none';
+      navigator.mediaSession.metadata = null;
+    } catch {
+      // Ignore
     }
   }
 
@@ -640,18 +693,21 @@ class MusicBox {
   _playCurrentSource() {
     this._ensureAudioElements();
     if (this.previewEl) {
-      this.previewEl.pause();
+      this._releaseElement(this.previewEl);
     }
     const url = this._getMelodyUrl(this.melodyId, this.instrumentId);
     if (this.audioEl.src !== url) {
       this.audioEl.src = url;
     }
     this.audioEl.currentTime = 0;
+    this._updateMediaSession(true);
     const playPromise = this.audioEl.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
         // Browser blocked autoplay without user gesture — reflect actual paused state honestly
         this.isPlaying = false;
+        this._releaseElement(this.audioEl);
+        this._clearMediaSession();
         if (typeof this.onChange === 'function') this.onChange(false);
       });
     }
@@ -668,17 +724,9 @@ class MusicBox {
 
   stop() {
     this.isPlaying = false;
-    if (this.audioEl) {
-      this.audioEl.pause();
-      try {
-        this.audioEl.currentTime = 0;
-      } catch {
-        // Ignore
-      }
-    }
-    if (this.previewEl) {
-      this.previewEl.pause();
-    }
+    this._releaseElement(this.audioEl);
+    this._releaseElement(this.previewEl);
+    this._clearMediaSession();
     if (typeof this.onChange === 'function') this.onChange(false);
   }
 

@@ -2,7 +2,8 @@
    Service Worker — Lumié (Offline-First Network-First)
    ========================================================================== */
 
-const CACHE_NAME = 'lumie-v5.0.2';
+const CACHE_NAME = 'lumie-v5.0.3';
+const SCOPE_PATH = new URL('./', self.location).pathname;
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -49,6 +50,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (!url.pathname.startsWith(SCOPE_PATH)) return;
 
   event.respondWith(
     fetch(event.request)

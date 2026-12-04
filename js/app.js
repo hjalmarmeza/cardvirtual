@@ -2411,6 +2411,9 @@ function wireEvents() {
       updateMusicButtonsUI();
     }
   });
+  window.addEventListener('pagehide', () => {
+    musicBox.stop();
+  });
 
   wireDirectCanvasInteraction();
 }
@@ -2434,7 +2437,7 @@ function registerPwaAndVersion() {
     });
 
     navigator.serviceWorker
-      .register('./sw.js', { updateViaCache: 'none' })
+      .register('./sw.js', { scope: './', updateViaCache: 'none' })
       .then((reg) => {
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden) reg.update().catch(() => {});
