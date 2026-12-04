@@ -86,25 +86,58 @@ function pickBestMimeType(includeAudio) {
   return '';
 }
 
-async function createSilentAudioTrack({ durationSec, scale, melodyId, instrumentId, includeMusic, includeFoley, voiceArrayBuffer }) {
+async function createSilentAudioTrack({
+  audioContext,
+  durationSec,
+  scale,
+  melodyId,
+  instrumentId,
+  includeMusic,
+  includeFoley,
+  voiceArrayBuffer,
+}) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) return null;
-  if (!includeMusic && !includeFoley && !voiceArrayBuffer) return null;
+  if (!AudioCtx && !audioContext) return null;
+  if (!includeMusic && !includeFoley && !voiceArrayBuffer) {
+    if (audioContext) {
+      try {
+        audioContext.close();
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  }
 
-  const ctx = new AudioCtx();
-  if (ctx.state === 'suspended') {
+  const ctx = audioContext || new AudioCtx();
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
     await ctx.resume().catch(() => {});
   }
   const dest = ctx.createMediaStreamDestination();
+
+  // Gentle limiter keeps video audio rich and loud without clipping
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.setValueAtTime(-10, ctx.currentTime);
+  compressor.knee.setValueAtTime(16, ctx.currentTime);
+  compressor.ratio.setValueAtTime(4, ctx.currentTime);
+  compressor.attack.setValueAtTime(0.005, ctx.currentTime);
+  compressor.release.setValueAtTime(0.16, ctx.currentTime);
+
   const master = ctx.createGain();
   master.gain.setValueAtTime(1.0, ctx.currentTime);
-  master.gain.setValueAtTime(1.0, ctx.currentTime + Math.max(durationSec - 0.9, 0.5));
-  master.gain.linearRampToValueAtTime(0.001, ctx.currentTime + durationSec);
-  master.connect(dest);
+  master.connect(compressor);
+  compressor.connect(dest);
 
-  const start = ctx.currentTime + 0.06;
+  // Subtle -72dB carrier keeps Chrome/Safari MediaRecorder audio clock alive from frame 0
+  const keepAliveOsc = ctx.createOscillator();
+  const keepAliveGain = ctx.createGain();
+  keepAliveOsc.frequency.setValueAtTime(40, ctx.currentTime);
+  keepAliveGain.gain.setValueAtTime(0.0002, ctx.currentTime);
+  keepAliveOsc.connect(keepAliveGain);
+  keepAliveGain.connect(dest);
+  keepAliveOsc.start(ctx.currentTime);
 
-  // Decode optional personal voice note / uploaded audio clip first
+  // Decode optional personal voice note / uploaded audio clip BEFORE computing start time
   let decodedVoice = null;
   if (voiceArrayBuffer) {
     try {
@@ -114,41 +147,54 @@ async function createSilentAudioTrack({ durationSec, scale, melodyId, instrument
     }
   }
 
-  // Background instrument melody (ducked gently if voice note is present)
-  if (includeMusic) {
-    const musicBus = ctx.createGain();
-    musicBus.gain.value = decodedVoice ? 0.11 : 0.28;
-    musicBus.connect(master);
+  const startPlayback = () => {
+    const start = ctx.currentTime + 0.04;
+    master.gain.setValueAtTime(1.0, start);
+    master.gain.setValueAtTime(1.0, start + Math.max(durationSec - 0.85, 0.5));
+    master.gain.linearRampToValueAtTime(0.001, start + durationSec);
 
-    const phrase = getShortVideoMelody(melodyId, durationSec - 0.45);
-    for (const [offset, melody, harmony, dur] of phrase) {
-      if (melody) scheduleInstrumentNote(ctx, musicBus, instrumentId, start + offset, melody, dur, 1.0);
-      if (harmony) scheduleInstrumentNote(ctx, musicBus, instrumentId, start + offset, harmony * 0.5, dur * 1.1, 0.52);
+    // Background instrument melody (clear volume, ducked gently if voice note is present)
+    if (includeMusic) {
+      const musicBus = ctx.createGain();
+      musicBus.gain.setValueAtTime(decodedVoice ? 0.28 : 0.85, start);
+      musicBus.connect(master);
+
+      const phrase = getShortVideoMelody(melodyId, durationSec - 0.35);
+      for (const [offset, melody, harmony, dur] of phrase) {
+        if (melody) scheduleInstrumentNote(ctx, musicBus, instrumentId, start + offset, melody, dur, 1.0);
+        if (harmony) scheduleInstrumentNote(ctx, musicBus, instrumentId, start + offset, harmony * 0.5, dur * 1.15, 0.58);
+      }
     }
-  }
 
-  // Synthesized tactile Foley SFX (seal pop, paper glide, reveal chime)
-  if (includeFoley) {
-    const foleyBus = ctx.createGain();
-    foleyBus.gain.value = decodedVoice ? 0.55 : 0.95;
-    foleyBus.connect(master);
-    scheduleFoleySfx(ctx, foleyBus, start, scale);
-  }
+    // Synthesized tactile Foley SFX (seal pop, paper glide, reveal chime)
+    if (includeFoley) {
+      const foleyBus = ctx.createGain();
+      foleyBus.gain.setValueAtTime(decodedVoice ? 0.55 : 0.95, start);
+      foleyBus.connect(master);
+      scheduleFoleySfx(ctx, foleyBus, start, scale);
+    }
 
-  // Personal voice note / custom audio clip
-  if (decodedVoice) {
-    const voiceSrc = ctx.createBufferSource();
-    voiceSrc.buffer = decodedVoice;
-    const voiceGain = ctx.createGain();
-    voiceGain.gain.value = 0.92;
-    voiceSrc.connect(voiceGain);
-    voiceGain.connect(master);
-    voiceSrc.start(start + 0.35);
-  }
+    // Personal voice note / custom audio clip
+    if (decodedVoice) {
+      const voiceSrc = ctx.createBufferSource();
+      voiceSrc.buffer = decodedVoice;
+      const voiceGain = ctx.createGain();
+      voiceGain.gain.setValueAtTime(0.95, start);
+      voiceSrc.connect(voiceGain);
+      voiceGain.connect(master);
+      voiceSrc.start(start + 0.35);
+    }
+  };
 
   return {
     track: dest.stream.getAudioTracks()[0],
+    startPlayback,
     cleanup: () => {
+      try {
+        keepAliveOsc.stop();
+      } catch {
+        // Ignore
+      }
       try {
         ctx.close();
       } catch {
@@ -470,6 +516,7 @@ export async function exportEnvelopeVideo({
   previewCanvas,
   state,
   voiceArrayBuffer = null,
+  audioContext = null,
   onProgress,
   signal,
 }) {
@@ -523,6 +570,7 @@ export async function exportEnvelopeVideo({
   }));
 
   const audioSetup = await createSilentAudioTrack({
+    audioContext,
     durationSec: DURATION_SEC,
     scale,
     melodyId: occasion.melodyId,
@@ -1187,6 +1235,9 @@ export async function exportEnvelopeVideo({
     }
 
     const startMs = performance.now();
+    if (audioSetup && typeof audioSetup.startPlayback === 'function') {
+      audioSetup.startPlayback();
+    }
     recorder.start(200);
 
     function tick(now) {

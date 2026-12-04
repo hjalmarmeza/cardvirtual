@@ -31,7 +31,7 @@ import {
 } from './templates.js';
 import { renderPostcard, preloadArtwork } from './renderer.js';
 import { hitTestSticker } from './stickers.js';
-import { musicBox } from './audio.js';
+import { musicBox, createAudioContextUnlocked } from './audio.js';
 import { SnowOverlay } from './snow.js';
 import { listSavedCards, saveCardSnapshot, deleteSavedCard, duplicateSavedCard } from './storage.js';
 import {
@@ -1461,6 +1461,10 @@ async function startVideoExport() {
     updateMusicButtonsUI();
   }
 
+  // Create & unlock AudioContext synchronously inside user click gesture (critical for Safari/iOS)
+  const needsAudio = Boolean(state.music) || state.foleyEnabled !== false || Boolean(voiceArrayBuffer);
+  const exportAudioCtx = needsAudio ? createAudioContextUnlocked() : null;
+
   // Ensure illustrated artwork is fully decoded before rendering frame 0 of the video
   const activeTpl = getTemplateById(state.templateId);
   if (activeTpl.artSrc) {
@@ -1513,6 +1517,7 @@ async function startVideoExport() {
       previewCanvas: renderCanvas,
       state,
       voiceArrayBuffer,
+      audioContext: exportAudioCtx,
       signal: videoAbortController.signal,
       onProgress: (pct, stageText) => {
         progressStage.textContent = stageText;
@@ -1565,11 +1570,26 @@ function updateMusicButtonsUI() {
   const playing = musicBox.isPlaying;
   $('musicBtnLabel').textContent = playing ? 'Silenciar' : 'Música';
   $('envelopeMusicLabel').textContent = playing ? 'Silenciar' : 'Activar música';
+  $('btnMusicToggle')?.classList.toggle('is-playing', playing);
+  $('btnEnvelopeMusic')?.classList.toggle('is-playing', playing);
 }
+
+musicBox.onChange = () => updateMusicButtonsUI();
 
 /* ---------- Event Listeners ---------- */
 
 function wireEvents() {
+  // Unlock Web Audio + iOS playback category on the very first user gesture
+  const unlockOnce = () => {
+    musicBox.unlock();
+    window.removeEventListener('pointerdown', unlockOnce, true);
+    window.removeEventListener('touchstart', unlockOnce, true);
+    window.removeEventListener('keydown', unlockOnce, true);
+  };
+  window.addEventListener('pointerdown', unlockOnce, { capture: true, passive: true });
+  window.addEventListener('touchstart', unlockOnce, { capture: true, passive: true });
+  window.addEventListener('keydown', unlockOnce, { capture: true, passive: true });
+
   // Topbar Boutique Navigation & Theme Toggle
   $('btnGoCatalog').addEventListener('click', () => switchView('catalog'));
   $('btnViewCatalog').addEventListener('click', () => switchView('catalog'));

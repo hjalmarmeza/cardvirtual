@@ -250,6 +250,12 @@ summary:focus-visible,
   background: var(--bg-control);
 }
 
+.btn.is-playing {
+  color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+}
+
 .btn-outline {
   color: var(--text-primary);
   background: var(--bg-elevated);

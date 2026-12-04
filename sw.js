@@ -2,7 +2,7 @@
    Service Worker — Lacre Studio v2.0.0 (Offline-First Stale-While-Revalidate)
    ========================================================================== */
 
-const CACHE_NAME = 'lacre-studio-v4.4.0';
+const CACHE_NAME = 'lacre-studio-v4.4.1';
 const CORE_ASSETS = [
   './',
   './index.html',
