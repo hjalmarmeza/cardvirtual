@@ -1,0 +1,120 @@
+/* ==========================================================================
+   Design Tokens — Lacre Studio v4.0 (Boutique Stationery + Studio Dark)
+   Strict 4/8px Spacing · WCAG 2.1 AA Verified · GPU-Only Spring Motion
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Warm Cotton Stationery Surfaces (default Boutique Light) */
+  --bg-canvas: #f7f3ec;
+  --bg-elevated: #fffdf9;
+  --bg-panel: rgba(255, 253, 249, 0.92);
+  --bg-control: #f1ebe0;
+  --bg-control-hover: #e7decb;
+  --bg-control-active: #ddd1ba;
+  --bg-stage: #efe9de;
+
+  /* Espresso & Sepia Ink Hierarchy (WCAG 2.1 AA >= 4.5:1 verified) */
+  --text-primary: #1f1b16;
+  --text-secondary: #524a3f;
+  --text-muted: #6b6154;
+
+  /* Brand & Wax-Seal Accents */
+  --accent-primary: #8c2d3b;
+  --accent-primary-hover: #73212d;
+  --accent-primary-soft: rgba(140, 45, 59, 0.09);
+  --accent-primary-border: rgba(140, 45, 59, 0.34);
+  --accent-on-primary: #fffdf9;
+
+  --accent-gold: #9a6e24;
+  --accent-gold-strong: #815916;
+  --accent-gold-soft: rgba(154, 110, 36, 0.11);
+  --accent-gold-border: rgba(154, 110, 36, 0.36);
+
+  --accent-crimson: #9e2a37;
+  --accent-crimson-soft: rgba(158, 42, 55, 0.12);
+
+  --accent-pine: #2c6e50;
+  --accent-pine-soft: rgba(44, 110, 80, 0.12);
+
+  /* Hairline Borders */
+  --border-subtle: rgba(31, 27, 22, 0.09);
+  --border-strong: rgba(31, 27, 22, 0.18);
+
+  /* Soft Paper Shadows */
+  --shadow-sm: 0 1px 2px rgba(31, 27, 22, 0.06), 0 4px 14px rgba(31, 27, 22, 0.06);
+  --shadow-md: 0 6px 18px rgba(31, 27, 22, 0.08), 0 18px 40px rgba(31, 27, 22, 0.1);
+  --shadow-card: 0 12px 30px rgba(31, 27, 22, 0.14), 0 28px 64px rgba(31, 27, 22, 0.16);
+
+  /* Strict 4/8px Spacing Scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-deco: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  --font-modern: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  --font-script: 'Caveat', 'Segoe Script', cursive;
+
+  /* Organic GPU-Only Motion Curves (Emil Kowalski) */
+  --transition-snappy: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-smooth: 220ms cubic-bezier(0.25, 1, 0.5, 1);
+  --transition-bounce: 320ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* Optional Studio Dark Theme */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0f1012;
+  --bg-elevated: #17181c;
+  --bg-panel: rgba(23, 24, 28, 0.9);
+  --bg-control: #1f2127;
+  --bg-control-hover: #272a32;
+  --bg-control-active: #2e323c;
+  --bg-stage: #111216;
+
+  --text-primary: #f4f4f6;
+  --text-secondary: #b4b9c7;
+  --text-muted: #9399aa;
+
+  --accent-primary: #e2bf6a;
+  --accent-primary-hover: #d4a846;
+  --accent-primary-soft: rgba(226, 191, 106, 0.13);
+  --accent-primary-border: rgba(226, 191, 106, 0.36);
+  --accent-on-primary: #14120c;
+
+  --accent-gold: #e2bf6a;
+  --accent-gold-strong: #d4a846;
+  --accent-gold-soft: rgba(226, 191, 106, 0.12);
+  --accent-gold-border: rgba(226, 191, 106, 0.34);
+
+  --accent-crimson: #d65560;
+  --accent-crimson-soft: rgba(214, 85, 96, 0.15);
+
+  --accent-pine: #45a375;
+  --accent-pine-soft: rgba(69, 163, 117, 0.14);
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 12px rgba(0, 0, 0, 0.18);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.28), 0 16px 36px rgba(0, 0, 0, 0.34);
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.45), 0 32px 72px rgba(0, 0, 0, 0.55);
+}

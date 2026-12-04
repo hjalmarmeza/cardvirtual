@@ -1,0 +1,5 @@
+.DS_Store
+Thumbs.db
+_art_studio*.html
+*.log
+node_modules/
