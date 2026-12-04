@@ -2419,10 +2419,31 @@ function wireEvents() {
 
 function registerPwaAndVersion() {
   if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let refreshing = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return;
+      // Avoid interrupting an active card edit, video recording, or export
+      if (activeView === 'catalog' && !videoAbortController && !cameraRecorder) {
+        refreshing = true;
+        window.location.reload();
+      } else {
+        showToast('Nueva versión de Lumié lista — recarga cuando termines tu tarjeta', 'success');
+      }
+    });
+
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
   }
 
-  fetch('./version.json')
+  fetch('./version.json', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((info) => {
       if (info && info.version) {

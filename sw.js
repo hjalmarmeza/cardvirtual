@@ -2,7 +2,7 @@
    Service Worker — Lumié (Offline-First Network-First)
    ========================================================================== */
 
-const CACHE_NAME = 'lumie-v5.0.1';
+const CACHE_NAME = 'lumie-v5.0.2';
 const CORE_ASSETS = [
   './',
   './index.html',

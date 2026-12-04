@@ -2531,14 +2531,28 @@ body.is-recipient-mode .app-shell {
 @media (max-width: 680px) {
   html,
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-shell,
+  .catalog-view,
+  .catalog-filters,
+  .catalog-filter-wrap,
+  .occasion-ribbon,
+  .catalog-subbar {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: auto;
     min-height: 52px;
     padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
@@ -2634,10 +2648,16 @@ body.is-recipient-mode .app-shell {
   }
 
   .filter-ribbon-row {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
     padding-bottom: 2px;
   }
@@ -2656,9 +2676,15 @@ body.is-recipient-mode .app-shell {
 
   .category-pills {
     display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
     gap: 6px;
     padding-bottom: 2px;
